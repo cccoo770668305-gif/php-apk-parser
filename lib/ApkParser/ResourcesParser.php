@@ -122,37 +122,45 @@ class ResourcesParser
 
         $strings = array();
         for ($i = 0; $i < $stringsCount; $i++) {
-            $lastPosition = $data->position();
             $pos = $stringsStart + $offsets[$i];
             $data->seek($pos);
-            $len = $data->position();
-            $data->seek($lastPosition);
-            if ($len < 0) {
-                $data->readInt16LE(); // extendShort
-            }
-            $pos += 2;
 
-            $strings[$i] = '';
             if ($isUtf8) {
-                $length = 0;
-                $data->seek($pos);
-                while ($data->readByte() != 0) {
-                    $length++;
+                // Android UTF-8 string pools have two length prefixes:
+                // 1. The UTF-16 length (1 or 2 bytes)
+                // 2. The UTF-8 length (1 or 2 bytes)
+                // If the high bit is set (0x80), the length is encoded in two bytes.
+
+                // Skip UTF-16 length
+                $u16len = $data->readByte();
+                if (($u16len & 0x80) != 0) {
+                    $data->readByte();
                 }
-                if ($length > 0) {
-                    $data->seek($pos);
-                    $strings[$i] = $data->read($length);
+
+                // Read UTF-8 length
+                $u8len = $data->readByte();
+                if (($u8len & 0x80) != 0) {
+                    $u8len = (($u8len & 0x7F) << 8) | $data->readByte();
+                }
+
+                // Bulk read the entire string based on parsed length
+                $strings[$i] = $u8len > 0 ? $data->read($u8len) : '';
+            } else {
+                // Android UTF-16 string pools have one length prefix (1 or 2 shorts).
+                // If the high bit is set (0x8000), the length is encoded in two shorts.
+                $u16len = $data->readInt16LE();
+                if (($u16len & 0x8000) != 0) {
+                    $u16len = (($u16len & 0x7FFF) << 16) | $data->readInt16LE();
+                }
+
+                if ($u16len > 0) {
+                    // Bulk read UTF-16 characters (2 bytes each) and convert to UTF-8
+                    $bytes = $data->read($u16len * 2);
+                    $strings[$i] = \mb_convert_encoding($bytes, 'UTF-8', 'UTF-16LE');
                 } else {
                     $strings[$i] = '';
                 }
-            } else {
-                $data->seek($pos);
-                while (($c = $data->read()) != 0) {
-                    $strings[$i] .= $c;
-                    $pos += 2;
-                }
             }
-            // echo 'Parsed value: ', $strings[$i], PHP_EOL;
         }
         return $strings;
     }
