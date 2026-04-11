@@ -300,11 +300,8 @@ class XmlParser
             $length = $val;
         }
 
-        $strEnd = $string_offset + ($length);
-        $string = "";
-        for ($i = $string_offset; $i < $strEnd; $i++) {
-            $string .= chr($arr[$i]);
-        }
+        // Bolt: Optimized string construction using pack and array_slice
+        $string = pack('C*', ...array_slice($arr, $string_offset, $length));
 
         return $string;
     }
@@ -323,9 +320,8 @@ class XmlParser
         // We are dealing with Unicode strings, so each char is 2 bytes
         $strEnd = $string_offset + ($strlen * 2);
         if (function_exists("mb_convert_encoding")) {
-            for ($i = $string_offset; $i < $strEnd; $i++) {
-                $string .= chr($arr[$i]);
-            }
+            // Bolt: Optimized string construction using pack and array_slice
+            $string = pack('C*', ...array_slice($arr, $string_offset, $strlen * 2));
             $string = mb_convert_encoding($string, "UTF-8", "UTF-16LE");
         } else {  // sonvert as ascii, skipping every second char
             for ($i = $string_offset; $i < $strEnd; $i += 2) {
