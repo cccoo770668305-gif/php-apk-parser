@@ -311,7 +311,7 @@ class ResourcesParser
                         // echo ', data: ' . $valueData;
                     }
                 }
-            // echo PHP_EOL;
+                // echo PHP_EOL;
             } else {
                 // echo ', complex value, not printed.', PHP_EOL;
                 $data->readInt32LE(); // entry_parent
