@@ -120,18 +120,28 @@ class Stream
     /**
      * Write the stream to the given destionation directly without using extra memory like storing in an array etc.
      *
-     * @param mixed $destination file path.
+     * @param mixed $destination file path or resource.
      * @throws \Exception
      */
     public function save($destination)
     {
-        $destination = new Stream(is_resource($destination) ? $destination : fopen($destination, 'w+'));
-        while (!$this->feof()) {
-            $destination->write($this->read());
+        $opened = false;
+        if (!is_resource($destination)) {
+            $destStream = fopen($destination, 'w+');
+            $opened = true;
+        } else {
+            $destStream = $destination;
         }
 
-        if (!is_resource($destination)) { // close the file if we opened it otwhise dont touch.
-            $destination->close();
+        /**
+         * Bolt: Optimized iterative read/write loop with stream_copy_to_stream.
+         * This provides a massive speedup for large files by using PHP's internal
+         * buffer management and avoiding repeated method calls.
+         */
+        \stream_copy_to_stream($this->stream, $destStream);
+
+        if ($opened) {
+            fclose($destStream);
         }
     }
 
