@@ -125,13 +125,21 @@ class Stream
      */
     public function save($destination)
     {
-        $destination = new Stream(is_resource($destination) ? $destination : fopen($destination, 'w+'));
-        while (!$this->feof()) {
-            $destination->write($this->read());
+        $opened = false;
+        if (!is_resource($destination)) {
+            $destination = \fopen($destination, 'w+');
+            $opened = true;
         }
 
-        if (!is_resource($destination)) { // close the file if we opened it otwhise dont touch.
-            $destination->close();
+        /**
+         * Bolt: Use stream_copy_to_stream for high-performance I/O.
+         * This moves the copying loop to the C layer, significantly reducing
+         * PHP interpreter overhead compared to manual chunked reading.
+         */
+        \stream_copy_to_stream($this->stream, $destination);
+
+        if ($opened) {
+            \fclose($destination);
         }
     }
 
