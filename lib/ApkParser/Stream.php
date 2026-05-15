@@ -118,20 +118,30 @@ class Stream
     }
 
     /**
-     * Write the stream to the given destionation directly without using extra memory like storing in an array etc.
+     * Write the stream to the given destination directly without using extra memory like storing in an array etc.
      *
-     * @param mixed $destination file path.
+     * @param mixed $destination file path or resource.
      * @throws \Exception
      */
     public function save($destination)
     {
-        $destination = new Stream(is_resource($destination) ? $destination : fopen($destination, 'w+'));
-        while (!$this->feof()) {
-            $destination->write($this->read());
+        /**
+         * Bolt: Optimized one-byte-at-a-time loop with stream_copy_to_stream.
+         * This is significantly faster and more memory-efficient.
+         * Also fixed a bug where external resources were being closed incorrectly.
+         */
+        $opened = false;
+        if (!is_resource($destination)) {
+            $destResource = \fopen($destination, 'wb+');
+            $opened = true;
+        } else {
+            $destResource = $destination;
         }
 
-        if (!is_resource($destination)) { // close the file if we opened it otwhise dont touch.
-            $destination->close();
+        \stream_copy_to_stream($this->stream, $destResource);
+
+        if ($opened) {
+            \fclose($destResource);
         }
     }
 
