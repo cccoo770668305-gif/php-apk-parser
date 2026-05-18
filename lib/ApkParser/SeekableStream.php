@@ -47,25 +47,18 @@ class SeekableStream
      */
     private static function toMemoryStream($stream, $length = 0)
     {
-        $size = 0;
+        /**
+         * Bolt: Optimized with \stream_copy_to_stream for high performance.
+         * This uses native buffer management instead of manual chunked loops.
+         */
         $memoryStream = \fopen('php://memory', 'wb+');
-
-        while (!\feof($stream)) {
-            $buf = \fread($stream, 128);
-            $bufSize = \strlen($buf);
-            $size += $bufSize;
-
-            if ($length > 0 && $size >= $length) {
-                $over = $size - $length;
-                \fputs($memoryStream, \substr($buf, 0, $bufSize - $over));
-
-                if ($over > 0) {
-                    \fseek($stream, -$over, SEEK_CUR);
-                }
-                break;
-            }
-            \fputs($memoryStream, $buf);
+        if ($length > 0) {
+            \stream_copy_to_stream($stream, $memoryStream, $length);
+        } else {
+            \stream_copy_to_stream($stream, $memoryStream);
         }
+
+        \rewind($memoryStream);
         return $memoryStream;
     }
 
