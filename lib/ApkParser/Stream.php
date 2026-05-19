@@ -125,13 +125,20 @@ class Stream
      */
     public function save($destination)
     {
-        $destination = new Stream(is_resource($destination) ? $destination : fopen($destination, 'w+'));
-        while (!$this->feof()) {
-            $destination->write($this->read());
+        /**
+         * Bolt: Optimized save by using stream_copy_to_stream instead of a loop.
+         * This achieves massive performance gains for large files.
+         */
+        $opened = false;
+        if (!is_resource($destination)) {
+            $destination = \fopen($destination, 'w+');
+            $opened = true;
         }
 
-        if (!is_resource($destination)) { // close the file if we opened it otwhise dont touch.
-            $destination->close();
+        \stream_copy_to_stream($this->stream, $destination);
+
+        if ($opened) {
+            \fclose($destination);
         }
     }
 
