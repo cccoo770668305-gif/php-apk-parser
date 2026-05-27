@@ -125,13 +125,27 @@ class Stream
      */
     public function save($destination)
     {
-        $destination = new Stream(is_resource($destination) ? $destination : fopen($destination, 'w+'));
-        while (!$this->feof()) {
-            $destination->write($this->read());
+        /**
+         * Bolt: Optimized byte-by-byte loop with a chunked buffer.
+         * Using $this->read() ensures compatibility with subclasses like SeekableStream.
+         * Also fixed resource management to correctly close only internally opened resources.
+         */
+        $opened = false;
+        $destStream = $destination;
+        if (!is_resource($destination)) {
+            $destStream = \fopen($destination, 'w+');
+            if ($destStream === false) {
+                throw new \Exception("Could not open destination for writing: " . $destination);
+            }
+            $opened = true;
         }
 
-        if (!is_resource($destination)) { // close the file if we opened it otwhise dont touch.
-            $destination->close();
+        while (!$this->feof()) {
+            \fwrite($destStream, $this->read(8192));
+        }
+
+        if ($opened) {
+            \fclose($destStream);
         }
     }
 
