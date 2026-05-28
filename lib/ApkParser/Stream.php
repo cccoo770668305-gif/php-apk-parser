@@ -120,17 +120,35 @@ class Stream
     /**
      * Write the stream to the given destionation directly without using extra memory like storing in an array etc.
      *
-     * @param mixed $destination file path.
+     * @param mixed $destination file path or resource.
      * @throws \Exception
      */
     public function save($destination)
     {
-        $destination = new Stream(is_resource($destination) ? $destination : fopen($destination, 'w+'));
-        while (!$this->feof()) {
-            $destination->write($this->read());
+        $opened = false;
+        if (!is_resource($destination)) {
+            $h = \fopen($destination, 'w+');
+            if ($h === false) {
+                throw new \Exception("Could not open destination: {$destination}");
+            }
+            $destination = new Stream($h);
+            $opened = true;
+        } else {
+            $destination = new Stream($destination);
         }
 
-        if (!is_resource($destination)) { // close the file if we opened it otwhise dont touch.
+        /**
+         * Bolt: Optimized chunked reading/writing.
+         * Using 8KB buffer is significantly faster than character-by-character.
+         */
+        while (!$this->feof()) {
+            $buffer = $this->read(8192);
+            if ($buffer !== '') {
+                $destination->write($buffer);
+            }
+        }
+
+        if ($opened) {
             $destination->close();
         }
     }
