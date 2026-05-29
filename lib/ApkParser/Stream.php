@@ -125,13 +125,33 @@ class Stream
      */
     public function save($destination)
     {
-        $destination = new Stream(is_resource($destination) ? $destination : fopen($destination, 'w+'));
-        while (!$this->feof()) {
-            $destination->write($this->read());
+        $opened = false;
+        if (!is_resource($destination)) {
+            $destResource = \fopen($destination, 'w+');
+            if ($destResource === false) {
+                throw new \Exception("Could not open destination for writing");
+            }
+            $opened = true;
+        } else {
+            $destResource = $destination;
         }
 
-        if (!is_resource($destination)) { // close the file if we opened it otwhise dont touch.
-            $destination->close();
+        $destStream = new Stream($destResource);
+
+        /**
+         * Bolt: Optimized 1-byte-at-a-time loop with a chunked buffer (8KB).
+         * This significantly reduces function call overhead and improves I/O performance.
+         */
+        while (!$this->feof()) {
+            $buffer = $this->read(8192);
+            if ($buffer === '' || $buffer === false) {
+                break;
+            }
+            $destStream->write($buffer);
+        }
+
+        if ($opened) {
+            $destStream->close();
         }
     }
 
