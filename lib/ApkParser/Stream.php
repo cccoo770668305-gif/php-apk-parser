@@ -125,13 +125,22 @@ class Stream
      */
     public function save($destination)
     {
-        $destination = new Stream(is_resource($destination) ? $destination : fopen($destination, 'w+'));
-        while (!$this->feof()) {
-            $destination->write($this->read());
+        /**
+         * Bolt: Optimized byte-by-byte loop with stream_copy_to_stream.
+         * Also fixed a bug where external resources were incorrectly closed
+         * because $destination was reassigned to a Stream object.
+         */
+        $isResource = \is_resource($destination);
+        $destResource = $isResource ? $destination : \fopen($destination, 'w+');
+
+        if (!\is_resource($destResource)) {
+            throw new \Exception("Invalid destination");
         }
 
-        if (!is_resource($destination)) { // close the file if we opened it otwhise dont touch.
-            $destination->close();
+        \stream_copy_to_stream($this->stream, $destResource);
+
+        if (!$isResource) {
+            \fclose($destResource);
         }
     }
 
