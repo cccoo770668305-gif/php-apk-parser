@@ -301,12 +301,12 @@ class XmlParser
         }
 
         $strEnd = $string_offset + ($length);
-        $string = "";
-        for ($i = $string_offset; $i < $strEnd; $i++) {
-            $string .= chr($arr[$i]);
-        }
 
-        return $string;
+        /**
+         * Bolt: Replaced iterative chr() loop with pack('C*', ...)
+         * for significantly faster byte-to-string conversion.
+         */
+        return \pack('C*', ...\array_slice($arr, $string_offset, $length));
     }
 
     /**
@@ -322,15 +322,20 @@ class XmlParser
 
         // We are dealing with Unicode strings, so each char is 2 bytes
         $strEnd = $string_offset + ($strlen * 2);
-        if (function_exists("mb_convert_encoding")) {
-            for ($i = $string_offset; $i < $strEnd; $i++) {
-                $string .= chr($arr[$i]);
-            }
-            $string = mb_convert_encoding($string, "UTF-8", "UTF-16LE");
-        } else {  // sonvert as ascii, skipping every second char
+
+        /**
+         * Bolt: Replaced iterative chr() loop with pack('C*', ...)
+         * for significantly faster byte-to-string conversion.
+         */
+        if (\function_exists("mb_convert_encoding")) {
+            $string = \pack('C*', ...\array_slice($arr, $string_offset, $strlen * 2));
+            $string = \mb_convert_encoding($string, "UTF-8", "UTF-16LE");
+        } else {  // convert as ascii, skipping every second char
+            $chars = [];
             for ($i = $string_offset; $i < $strEnd; $i += 2) {
-                $string .= chr($arr[$i]);
+                $chars[] = $arr[$i];
             }
+            $string = \pack('C*', ...$chars);
         }
         return $string;
     }
