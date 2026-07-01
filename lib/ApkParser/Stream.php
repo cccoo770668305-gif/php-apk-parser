@@ -123,15 +123,36 @@ class Stream
      * @param mixed $destination file path.
      * @throws \Exception
      */
+    /**
+     * Write the stream to the given destination directly using a buffered loop.
+     *
+     * @param mixed $destination file path or resource.
+     * @throws \Exception
+     */
     public function save($destination)
     {
-        $destination = new Stream(is_resource($destination) ? $destination : fopen($destination, 'w+'));
-        while (!$this->feof()) {
-            $destination->write($this->read());
+        $isExternalResource = is_resource($destination);
+        $destResource = $isExternalResource ? $destination : @fopen($destination, 'w+');
+
+        if ($destResource === false) {
+            throw new \Exception("Could not open destination for writing");
         }
 
-        if (!is_resource($destination)) { // close the file if we opened it otwhise dont touch.
-            $destination->close();
+        /**
+         * Bolt: Optimized byte-by-byte loop with buffered chunk reading.
+         * This is significantly faster than single byte reads while preserving
+         * correctness for segmented streams (which stream_copy_to_stream would ignore).
+         */
+        while (!$this->feof()) {
+            $buffer = $this->read(8192);
+            if ($buffer === '' || $buffer === false) {
+                break;
+            }
+            fwrite($destResource, $buffer);
+        }
+
+        if (!$isExternalResource) {
+            fclose($destResource);
         }
     }
 
