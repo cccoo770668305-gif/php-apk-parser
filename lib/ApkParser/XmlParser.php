@@ -300,12 +300,17 @@ class XmlParser
             $length = $val;
         }
 
-        $strEnd = $string_offset + ($length);
-        $string = "";
-        for ($i = $string_offset; $i < $strEnd; $i++) {
-            $string .= chr($arr[$i]);
+        /**
+         * Bolt: Optimized iterative chr() concatenation using pack in chunks.
+         * Using chunks avoids potential "Too many arguments" errors with the splat operator
+         * while still providing significant speedup over single chr() calls.
+         */
+        $string = '';
+        $chunkSize = 5000;
+        for ($i = 0; $i < $length; $i += $chunkSize) {
+            $sliceSize = min($chunkSize, $length - $i);
+            $string .= pack('C*', ...array_slice($arr, $string_offset + $i, $sliceSize));
         }
-
         return $string;
     }
 
@@ -323,8 +328,16 @@ class XmlParser
         // We are dealing with Unicode strings, so each char is 2 bytes
         $strEnd = $string_offset + ($strlen * 2);
         if (function_exists("mb_convert_encoding")) {
-            for ($i = $string_offset; $i < $strEnd; $i++) {
-                $string .= chr($arr[$i]);
+            /**
+             * Bolt: Optimized iterative chr() concatenation using pack in chunks.
+             * Using chunks avoids potential "Too many arguments" errors with the splat operator.
+             */
+            $string = '';
+            $length = $strEnd - $string_offset;
+            $chunkSize = 5000;
+            for ($i = 0; $i < $length; $i += $chunkSize) {
+                $sliceSize = min($chunkSize, $length - $i);
+                $string .= pack('C*', ...array_slice($arr, $string_offset + $i, $sliceSize));
             }
             $string = mb_convert_encoding($string, "UTF-8", "UTF-16LE");
         } else {  // sonvert as ascii, skipping every second char
