@@ -125,13 +125,26 @@ class Stream
      */
     public function save($destination)
     {
-        $destination = new Stream(is_resource($destination) ? $destination : fopen($destination, 'w+'));
-        while (!$this->feof()) {
-            $destination->write($this->read());
+        /**
+         * Bolt: Optimized with a buffered chunked loop (8KB) for massive speedups
+         * and fixed a bug where external resources were incorrectly closed.
+         */
+        $isResource = \is_resource($destination);
+        $destResource = $isResource ? $destination : @\fopen($destination, 'w+');
+
+        if (!\is_resource($destResource)) {
+            throw new \Exception("Could not open destination for writing: " . (string)$destination);
         }
 
-        if (!is_resource($destination)) { // close the file if we opened it otwhise dont touch.
-            $destination->close();
+        while (!\feof($this->stream)) {
+            $buffer = \fread($this->stream, 8192);
+            if ($buffer !== false && $buffer !== '') {
+                \fwrite($destResource, $buffer);
+            }
+        }
+
+        if (!$isResource) {
+            \fclose($destResource);
         }
     }
 
