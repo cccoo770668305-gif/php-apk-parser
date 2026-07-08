@@ -125,13 +125,30 @@ class Stream
      */
     public function save($destination)
     {
-        $destination = new Stream(is_resource($destination) ? $destination : fopen($destination, 'w+'));
-        while (!$this->feof()) {
-            $destination->write($this->read());
+        /**
+         * Bolt: Optimized byte-by-byte loop with native stream_copy_to_stream.
+         * Fixed a critical bug where external resources were incorrectly closed
+         * due to variable reassignment breaking is_resource() checks.
+         */
+        $opened = false;
+        if (!is_resource($destination)) {
+            $destResource = @fopen($destination, 'w+');
+            if (!$destResource) {
+                throw new \Exception("Could not open destination path: {$destination}");
+            }
+            $opened = true;
+        } else {
+            $destResource = $destination;
         }
 
-        if (!is_resource($destination)) { // close the file if we opened it otwhise dont touch.
-            $destination->close();
+        $result = @\stream_copy_to_stream($this->stream, $destResource);
+
+        if ($opened) {
+            fclose($destResource);
+        }
+
+        if ($result === false) {
+            throw new \Exception("Failed to copy stream to destination");
         }
     }
 
